@@ -35,7 +35,7 @@ h1, h2 { font-family: Unbounded, sans-serif; font-weight: 900; line-height: .98;
 
 .track { position: relative; height: 580svh; }
 .stop { position: absolute; left: 0; width: 1px; height: 1px; }
-.view { position: sticky; top: 0; height: 100svh; overflow: clip; background: var(--page); }
+.view { touch-action: pan-y pinch-zoom; position: sticky; top: 0; height: 100svh; overflow: clip; background: var(--page); }
 .world { position: absolute; inset: 0 auto 0 0; width: 400vw; display: flex; will-change: transform; }
 .scene { position: relative; width: 100vw; height: 100%; }
 
@@ -520,6 +520,62 @@ function walk() {
   });
 }
 
+let swipe = null, glideTarget = null;
+
+function moveTo(p) {
+  const scene = Math.min(2, Math.floor(p)), part = p - scene;
+  const raw = part <= 0 || part >= 1 ? p : scene + .2 + .6 * (.5 - Math.sin(Math.asin(1 - 2 * part) / 3));
+  scrollTo({ top: raw / 3 * range(), behavior: 'instant' });
+}
+
+function startSwipe(e) {
+  if (e.pointerType !== 'touch') return;
+  if (!e.isPrimary) { swipe = null; return; }
+  const from = position();
+  swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, from, origin: glideTarget ?? Math.round(from), active: false, lastX: e.clientX, lastTime: e.timeStamp, speed: 0 };
+}
+
+function dragSwipe(e) {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const dx = e.clientX - swipe.x;
+  if (!swipe.active) {
+    if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - swipe.y)) return;
+    swipe.active = true;
+  }
+  const time = Math.max(1, e.timeStamp - swipe.lastTime);
+  swipe.speed = swipe.speed * .4 + (e.clientX - swipe.lastX) / time * .6;
+  swipe.lastX = e.clientX;
+  swipe.lastTime = e.timeStamp;
+  moveTo(Math.min(3, Math.max(0, swipe.from - dx / innerWidth)));
+}
+
+function endSwipe(e) {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const { active, origin, x, speed, lastTime } = swipe;
+  swipe = null;
+  if (!active) { if (glideTarget !== null && e.type === 'pointerup') glide(glideTarget); else glideTarget = null; return; }
+  const dx = e.clientX - x, flick = e.timeStamp - lastTime < 80 && Math.abs(speed) > .3 && speed * dx > 0;
+  const go = e.type === 'pointerup' && (flick || Math.abs(dx) > innerWidth * .2);
+  glide(Math.min(3, Math.max(0, origin - (go ? Math.sign(dx) : 0))));
+}
+
+function glide(target) {
+  const id = ++walkId, from = position(), began = performance.now();
+  const time = calm.matches ? 1 : 260 + 240 * Math.min(1, Math.abs(target - from));
+  glideTarget = target;
+  requestAnimationFrame(function go(now) {
+    if (id !== walkId) return;
+    const t = Math.min(1, Math.max(0, (now - began) / time));
+    moveTo(from + (target - from) * (1 - (1 - t) ** 3));
+    if (t < 1) requestAnimationFrame(go);
+    else glideTarget = null;
+  });
+}
+
+view.addEventListener('pointerdown', startSwipe);
+view.addEventListener('pointermove', dragSwipe);
+view.addEventListener('pointerup', endSwipe);
+view.addEventListener('pointercancel', endSwipe);
 play.addEventListener('click', toggle);
 luke.addEventListener('click', greet);
 intro.addEventListener('ended', () => { wanted = false; intro.currentTime = 0; label(); });
