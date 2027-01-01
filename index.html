@@ -561,7 +561,7 @@ function endSwipe(e) {
 
 function glide(target) {
   const id = ++walkId, from = position(), began = performance.now();
-  const time = calm.matches ? 1 : 260 + 240 * Math.min(1, Math.abs(target - from));
+  const time = calm.matches ? 1 : 260 + 240 * Math.abs(target - from);
   glideTarget = target;
   requestAnimationFrame(function go(now) {
     if (id !== walkId) return;
@@ -576,10 +576,13 @@ view.addEventListener('pointerdown', startSwipe);
 view.addEventListener('pointermove', dragSwipe);
 view.addEventListener('pointerup', endSwipe);
 view.addEventListener('pointercancel', endSwipe);
+links.forEach((a, i) => a.addEventListener('click', e => { e.preventDefault(); glide(i); }));
 play.addEventListener('click', toggle);
 luke.addEventListener('click', greet);
 intro.addEventListener('ended', () => { wanted = false; intro.currentTime = 0; label(); });
-['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(e => addEventListener(e, () => walkId++, { passive: true }));
+addEventListener('wheel', () => { walkId++; glideTarget = null; }, { passive: true });
+addEventListener('touchstart', () => walkId++, { passive: true });
+['keydown', 'pointerdown'].forEach(e => addEventListener(e, () => { if (glideTarget === null) walkId++; }, { passive: true }));
 world.addEventListener('focusin', e => {
   const i = scenes.indexOf(e.target.closest('.scene'));
   if (i !== current) scrollTo({ top: i / 3 * range() });
