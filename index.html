@@ -172,12 +172,10 @@ h2 { font-size: min(9vw, 2.6rem); }
 .game .score { position: absolute; left: 20px; top: max(16px, env(safe-area-inset-top)); font-size: 2.25rem; line-height: 1.1; pointer-events: none; }
 .game button, .game .end a { display: grid; place-content: center; min-height: 52px; padding: 6px 16px 8px; font: 800 1.125rem/1.1 "Shantell Sans", "Comic Sans MS", sans-serif; color: var(--ink); background: var(--gold); text-align: center; text-decoration: none; border: 4px solid var(--ink); border-radius: var(--wobble); box-shadow: 4px 5px var(--ink); cursor: pointer; touch-action: manipulation; }
 .game .leave { position: absolute; z-index: 2; right: 14px; top: max(12px, env(safe-area-inset-top)); }
-.game .low { display: none; position: absolute; left: 16px; bottom: max(14px, env(safe-area-inset-bottom)); width: min(44vw, 200px); min-height: 58px; touch-action: none; -webkit-touch-callout: none; }
-.game .low:active { translate: 3px 3px; box-shadow: 1px 1px var(--ink); }
 .game .keys { display: block; }
 .game .touch { display: none; }
 @media (pointer: coarse) {
-  .game .low, .game .touch { display: grid; }
+  .game .touch { display: block; }
   .game .keys { display: none; }
 }
 .game .prize { position: absolute; left: 50%; top: 24%; translate: -50%; width: max-content; max-width: 92vw; text-align: center; pointer-events: none; animation: pop .35s cubic-bezier(.3, 1.7, .5, 1); }
@@ -198,7 +196,6 @@ h2 { font-size: min(9vw, 2.6rem); }
   .game .ready { top: 32%; }
   .game .prize { top: 12%; }
   .game .prize svg { width: 76px; }
-  .game .low { min-height: 46px; bottom: 8px; }
   .game .end { padding-block: 10px 14px; }
   .game .end h2 { font-size: 1.75rem; }
   .game .result { margin-top: 2px; }
@@ -416,13 +413,12 @@ h2 { font-size: min(9vw, 2.6rem); }
   <canvas tabindex="0" autofocus aria-label="Luke na deskorolce. Spacja to skok, strzałka w dół to unik."></canvas>
   <p class="score">0</p>
   <button class="leave" type="button">Wyjdź</button>
-  <button class="low" type="button" tabindex="-1">Skul się</button>
   <p class="prize" role="status" hidden><svg viewBox="76 -30 154 88" aria-hidden="true"><path d="M98 42 84-22l36 26 32-46 32 46 38-26-14 64c-36 10-74 10-110 0z" fill="#ffcf33" stroke="#07100a" stroke-width="7" stroke-linejoin="round"/><path d="m152 12 11 12-11 12-11-12z" fill="#d4240f" stroke="#07100a" stroke-width="5"/></svg><b></b></p>
   <div class="ready">
     <h2>Ucieczka po koronę</h2>
-    <p class="touch">Dotknij ekranu, żeby skoczyć. Pod UFO przytrzymaj „Skul się”.</p>
-    <p class="keys">Spacja to skok. Pod UFO przytrzymaj strzałkę w dół.</p>
-    <p>Zbierz 5 małych koron i zdobądź koronę na głowę!</p>
+    <p class="touch">Dotknij ekranu, żeby skoczyć. Przesuń palcem w dół, żeby skulić się pod UFO.</p>
+    <p class="keys">Spacja to skok. Strzałka w dół to unik pod UFO.</p>
+    <p>Zbierz 15 małych koron i zdobądź koronę na głowę!</p>
   </div>
   <div class="end" hidden>
     <h2>BACH!</h2>

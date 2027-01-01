@@ -1,5 +1,5 @@
 const game = (() => {
-  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3, GOAL = 5, TALL = 106, LOW = 70, DIP = 32;
+  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3, GOAL = 5, ROW = 3, CROUCH = .9, TALL = 106, LOW = 70, DIP = 32;
   const GRAVITY = 1950, JUMP = 640, STEP = 1 / 120;
   const SKIES = [['#020704', '#115221'], ['#03060f', '#0d5552'], ['#0a0312', '#4b2172'], ['#0b0702', '#7a5410']];
   const ART = {
@@ -10,7 +10,7 @@ const game = (() => {
     ufo: [62, 42, '<path d="M17 24C17-4 51-4 51 24z" fill="#bff7ff"/><path d="M34 6c7 0 9 5 9 9 0 6-5 10-9 10s-9-4-9-10c0-4 2-9 9-9z" fill="#8be02f"/><path d="M29 14l3 3M39 14l-3 3"/><path d="M3 30c0-12 62-12 62 0S3 43 3 30z" fill="#8450f5"/><path d="M15 31h.1M28 34h.1M41 34h.1M54 31h.1" stroke="#ffcf33" stroke-width="5"/>', '0 0 68 44']
   };
   const box = document.getElementById('game-box'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
-  const scoreText = box.querySelector('.score'), intro = box.querySelector('.ready'), end = box.querySelector('.end'), again = end.querySelector('button'), prize = box.querySelector('.prize'), low = box.querySelector('.low');
+  const scoreText = box.querySelector('.score'), intro = box.querySelector('.ready'), end = box.querySelector('.end'), again = end.querySelector('button'), prize = box.querySelector('.prize');
   const stars = Array.from({ length: 34 }, () => [Math.random(), Math.random() * .6, Math.random() * 1.1 + .6]);
   const s = { mode: 'ready' };
   const sprites = {};
@@ -31,7 +31,8 @@ const game = (() => {
 
   function reset() {
     clearTimeout(endTimer);
-    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, duck: false, level: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
+    clearTimeout(prizeTimer);
+    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, duck: 0, held: false, small: 0, row: 0, level: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
     intro.hidden = false;
     end.hidden = prize.hidden = true;
     scoreText.textContent = '0';
@@ -142,7 +143,7 @@ const game = (() => {
     for (const thing of [...s.things, ...s.coins]) thing.x -= move;
     s.things = s.things.filter(t => t.x > -80);
     s.coins = s.coins.filter(c => c.x > -40 && !(touches(c, 6) && ++s.crowns));
-    if (Math.floor(s.crowns / GOAL) > s.level) award();
+    if (Math.floor(s.crowns / GOAL) > s.small) award();
     const score = Math.floor(s.far / 25) + s.crowns * 10;
     if (score !== s.score) scoreText.textContent = s.score = score;
     if (s.things.some(t => touches(t, -5))) crash();
@@ -150,7 +151,8 @@ const game = (() => {
 
   function ride(dt) {
     s.wish -= dt;
-    if (s.y === 0 && s.wish > 0) { s.vy = JUMP; s.wish = 0; }
+    if (s.y === 0 && s.wish > 0) { s.vy = JUMP; s.wish = s.duck = 0; s.held = false; }
+    if (s.y === 0 && !s.held) s.duck = Math.max(0, s.duck - dt);
     s.vy -= GRAVITY * dt;
     s.y = Math.max(0, s.y + s.vy * dt);
     if (s.y === 0) s.vy = 0;
@@ -174,29 +176,37 @@ const game = (() => {
   }
 
   function crouching() {
-    return s.duck && s.y === 0;
+    return s.duck > 0 && s.y === 0;
   }
 
   function award() {
-    const n = ++s.level, few = n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14);
-    prize.querySelector('b').textContent = n === 1 ? 'Masz koronę!' : `Masz już ${n} ${few ? 'korony' : 'koron'}!`;
+    const won = ++s.small % ROW || ROW;
+    if (won === ROW) s.level++;
+    const main = s.level === 1 ? 'Główna korona jest Twoja!' : `Masz już ${s.level} ${many(s.level, 'główne korony', 'głównych koron')}!`;
+    prize.querySelector('b').textContent = won === ROW ? main : won === 1 ? 'Masz koronę!' : `Masz już ${won} korony!`;
+    s.row = won;
     prize.hidden = true;
     void prize.offsetWidth;
     prize.hidden = false;
     clearTimeout(prizeTimer);
-    prizeTimer = setTimeout(() => { prize.hidden = true; }, 1700);
+    prizeTimer = setTimeout(() => { prize.hidden = true; if (s.row === ROW) s.row = 0; }, 1700);
+  }
+
+  function many(n, few, lots) {
+    return n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : lots;
   }
 
   function crash() {
     s.mode = 'over';
     s.shake = .3;
-    s.duck = false;
+    s.duck = 0;
+    clearTimeout(prizeTimer);
     prize.hidden = true;
     if (s.level) s.crown = { x: LUKE_X, y: s.y + LUKE_H, vx: 70, vy: 430, turn: 0 };
     const best = record(), fresh = s.score > best;
     if (fresh) try { localStorage.setItem('luke-rekord', s.score); } catch {}
     end.querySelector('.result').textContent = `Wynik: ${s.score}`;
-    end.querySelector('.earned').textContent = `Zdobyte korony: ${s.level}`;
+    end.querySelector('.earned').textContent = `Małe korony: ${s.crowns}, główne: ${s.level}`;
     end.querySelector('.best').textContent = fresh ? 'Nowy rekord!' : `Twój rekord: ${best}`;
     endTimer = setTimeout(() => { end.hidden = false; again.focus({ preventScroll: true }); }, 750);
   }
@@ -313,11 +323,7 @@ const game = (() => {
   }
 
   function tally() {
-    for (let i = 0; i < GOAL; i++) {
-      ctx.globalAlpha = i < s.crowns % GOAL ? 1 : .28;
-      put('crown', 20 / scale + 15 + i * 33, 64 / scale + 14, 0);
-    }
-    ctx.globalAlpha = 1;
+    for (let i = 0; i < s.row; i++) put('crown', 20 / scale + 15 + i * 36, 64 / scale + 14, 0);
   }
 
   function press() {
@@ -327,16 +333,16 @@ const game = (() => {
   }
 
   function squat(on) {
-    if (on && s.mode === 'run' && !s.duck && s.y > 0) s.vy = Math.min(s.vy, -900);
-    s.duck = on && s.mode === 'run';
+    s.held = on && s.mode === 'run';
+    if (!s.held) return;
+    s.duck = CROUCH;
+    if (s.y > 0) s.vy = Math.min(s.vy, -1600);
   }
 
   let drag = null;
   canvas.addEventListener('pointerdown', e => { drag = { id: e.pointerId, y: e.clientY, low: false }; press(); });
-  canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 24) { drag.low = true; s.wish = 0; squat(true); } });
+  canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 16) { drag.low = true; s.wish = 0; squat(true); } });
   ['pointerup', 'pointercancel'].forEach(name => canvas.addEventListener(name, e => { if (drag?.id !== e.pointerId) return; if (drag.low) squat(false); drag = null; }));
-  low.addEventListener('pointerdown', e => { low.setPointerCapture(e.pointerId); squat(true); });
-  low.addEventListener('lostpointercapture', () => squat(false));
   box.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('blur', () => squat(false));
   box.addEventListener('keyup', e => { if (e.key === 'ArrowDown') squat(false); });
@@ -350,7 +356,7 @@ const game = (() => {
   again.addEventListener('click', () => { reset(); s.mode = 'run'; intro.hidden = true; canvas.focus(); });
   box.querySelector('.leave').addEventListener('click', () => box.close());
   box.addEventListener('close', () => { cancelAnimationFrame(frameId); clearTimeout(endTimer); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.duck = false; s.mode = 'ready'; intro.hidden = false; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.held = false; s.mode = 'ready'; intro.hidden = false; } });
   addEventListener('resize', () => { if (box.open) resize(); });
 
   return { open, tick, press, squat, reset, state: s };
