@@ -343,6 +343,7 @@ const game = (() => {
   canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 16) { drag.low = true; s.wish = 0; squat(); } });
   box.addEventListener('contextmenu', e => e.preventDefault());
   box.addEventListener('keydown', e => {
+    e.stopPropagation();
     if (e.key === 'ArrowDown') { e.preventDefault(); if (!e.repeat) squat(); return; }
     if (e.target.closest('button, a') || ![' ', 'ArrowUp', 'Enter'].includes(e.key)) return;
     e.preventDefault();
