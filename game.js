@@ -1,5 +1,5 @@
 const game = (() => {
-  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3;
+  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3, GOAL = 5, TALL = 106, LOW = 70, DIP = 32;
   const GRAVITY = 1950, JUMP = 640, STEP = 1 / 120;
   const SKIES = [['#020704', '#115221'], ['#03060f', '#0d5552'], ['#0a0312', '#4b2172'], ['#0b0702', '#7a5410']];
   const ART = {
@@ -10,11 +10,11 @@ const game = (() => {
     ufo: [62, 42, '<path d="M17 24C17-4 51-4 51 24z" fill="#bff7ff"/><path d="M34 6c7 0 9 5 9 9 0 6-5 10-9 10s-9-4-9-10c0-4 2-9 9-9z" fill="#8be02f"/><path d="M29 14l3 3M39 14l-3 3"/><path d="M3 30c0-12 62-12 62 0S3 43 3 30z" fill="#8450f5"/><path d="M15 31h.1M28 34h.1M41 34h.1M54 31h.1" stroke="#ffcf33" stroke-width="5"/>', '0 0 68 44']
   };
   const box = document.getElementById('game-box'), canvas = box.querySelector('canvas'), ctx = canvas.getContext('2d');
-  const scoreText = box.querySelector('.score'), intro = box.querySelector('.ready'), end = box.querySelector('.end'), again = end.querySelector('button');
+  const scoreText = box.querySelector('.score'), intro = box.querySelector('.ready'), end = box.querySelector('.end'), again = end.querySelector('button'), prize = box.querySelector('.prize'), low = box.querySelector('.low');
   const stars = Array.from({ length: 34 }, () => [Math.random(), Math.random() * .6, Math.random() * 1.1 + .6]);
   const s = { mode: 'ready' };
   const sprites = {};
-  let ready = null, wide = 390, high = 844, floor = 620, zoom = 1, frameId = 0, last = 0, spare = 0, openedAt = 0, endTimer = 0;
+  let ready = null, wide = 390, high = 844, floor = 620, zoom = 1, scale = 1, frameId = 0, last = 0, spare = 0, openedAt = 0, endTimer = 0, prizeTimer = 0;
 
   async function open() {
     if (box.open) return;
@@ -31,9 +31,9 @@ const game = (() => {
 
   function reset() {
     clearTimeout(endTimer);
-    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
+    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, duck: false, level: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
     intro.hidden = false;
-    end.hidden = true;
+    end.hidden = prize.hidden = true;
     scoreText.textContent = '0';
   }
 
@@ -41,7 +41,7 @@ const game = (() => {
     const ratio = Math.min(2, devicePixelRatio || 1);
     canvas.width = innerWidth * ratio;
     canvas.height = innerHeight * ratio;
-    const scale = Math.min(innerWidth / 390, innerHeight / 500);
+    scale = Math.min(innerWidth / 390, innerHeight / 500);
     zoom = scale * ratio;
     wide = innerWidth / scale;
     high = innerHeight / scale;
@@ -50,19 +50,31 @@ const game = (() => {
 
   async function load() {
     const luke = document.querySelector('#luke svg').cloneNode(true);
-    const pose = { legB: '12 134 376', shinB: '-12 134 434', legF: '-16 173 376', shinF: '16 173 434', armB: '48 106 280', armF: '-42 200 280' };
-    for (const id in pose) luke.querySelector('#' + id).setAttribute('transform', `rotate(${pose[id]})`);
     luke.querySelectorAll('.lids, .smile, .notes, .reach').forEach(e => e.remove());
     const crown = luke.querySelector('.crown');
     crown.remove();
+    const crouch = luke.cloneNode(true);
+    bend(luke, { legB: '12 134 376', shinB: '-12 134 434', legF: '-16 173 376', shinF: '16 173 434', armB: '48 106 280', armF: '-42 200 280' });
+    bend(crouch, { legB: '34 134 376', shinB: '-34 134 434', legF: '-34 173 376', shinF: '34 173 434', armB: '62 106 280', armF: '-58 200 280' });
+    for (const part of [...crouch.children]) {
+      const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      wrap.setAttribute('transform', part.id.startsWith('leg') ? 'matrix(1 0 0 .3 0 360.5)' : part.matches('.head') ? `translate(6 ${DIP / UNIT})` : 'matrix(1 0 0 .75 0 195.5)');
+      part.replaceWith(wrap);
+      wrap.append(part);
+    }
     const style = 'stroke="#07100a" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none"';
     sprites.far = city(.5, 420, '#0a2b14', '#1d6b31', 5);
     sprites.near = city(1, 300, '#030805', '#2aa845', 9);
     await Promise.all([
       raster('luke', 300 * UNIT, LUKE_H, '0 -60 300 580', `<g ${style}>${luke.innerHTML}</g>`, '#7dff3a'),
+      raster('crouch', 300 * UNIT, LUKE_H, '0 -60 300 580', `<g ${style}>${crouch.innerHTML}</g>`, '#7dff3a'),
       raster('crown', 154 * UNIT, 120 * UNIT, '76 -60 154 120', `<g ${style}>${crown.innerHTML}</g>`, '#fff6b0'),
       ...Object.entries(ART).map(([name, [w, h, art, view]]) => raster(name, w, h, view, `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">${art}</g>`, '#fff'))
     ]);
+  }
+
+  function bend(figure, pose) {
+    for (const id in pose) figure.querySelector('#' + id).setAttribute('transform', `rotate(${pose[id]})`);
   }
 
   function city(size, height, fill, edge, windows) {
@@ -122,7 +134,7 @@ const game = (() => {
     s.time += dt;
     if (s.mode === 'over') fall(dt);
     if (s.mode !== 'run') return;
-    s.speed = Math.min(480, 250 + s.far / 110) * Math.min(1.5, Math.max(1, wide / 390));
+    s.speed = Math.min(620, 240 + s.score * .45) * Math.min(1.5, Math.max(1, wide / 390));
     const move = s.speed * dt;
     s.far += move;
     ride(dt);
@@ -130,6 +142,7 @@ const game = (() => {
     for (const thing of [...s.things, ...s.coins]) thing.x -= move;
     s.things = s.things.filter(t => t.x > -80);
     s.coins = s.coins.filter(c => c.x > -40 && !(touches(c, 6) && ++s.crowns));
+    if (Math.floor(s.crowns / GOAL) > s.level) award();
     const score = Math.floor(s.far / 25) + s.crowns * 10;
     if (score !== s.score) scoreText.textContent = s.score = score;
     if (s.things.some(t => touches(t, -5))) crash();
@@ -150,23 +163,40 @@ const game = (() => {
     if (s.score > 120) kinds.push('pair');
     if (s.score > 60 && s.lastKind !== 'ufo') kinds.push('ufo', 'ufo');
     const kind = kinds[Math.floor(Math.random() * kinds.length)], { w, h } = sprites[kind], x = wide + 50, flying = kind === 'ufo';
-    s.things.push({ kind, x, y: flying ? 134 : 0, w, h });
-    if (Math.random() < .65) s.coins.push({ x, y: flying ? 38 : 108, w: 30, h: 24 });
+    s.things.push({ kind, x, y: flying ? 88 : 0, w, h });
+    if (Math.random() < .65) s.coins.push({ x, y: flying ? 30 : 108, w: 30, h: 24 });
     s.lastKind = kind;
     s.gap = s.speed * (1.1 + Math.random() * .9);
   }
 
   function touches(t, slack) {
-    return Math.abs(t.x - LUKE_X) < t.w / 2 + 15 + slack && t.y - slack < s.y + 96 && t.y + t.h + slack > s.y;
+    return Math.abs(t.x - LUKE_X) < t.w / 2 + 15 + slack && t.y - slack < s.y + (crouching() ? LOW : TALL) && t.y + t.h + slack > s.y;
+  }
+
+  function crouching() {
+    return s.duck && s.y === 0;
+  }
+
+  function award() {
+    const n = ++s.level, few = n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14);
+    prize.querySelector('b').textContent = n === 1 ? 'Masz koronę!' : `Masz już ${n} ${few ? 'korony' : 'koron'}!`;
+    prize.hidden = true;
+    void prize.offsetWidth;
+    prize.hidden = false;
+    clearTimeout(prizeTimer);
+    prizeTimer = setTimeout(() => { prize.hidden = true; }, 1700);
   }
 
   function crash() {
     s.mode = 'over';
     s.shake = .3;
-    s.crown = { x: LUKE_X, y: s.y + LUKE_H, vx: 70, vy: 430, turn: 0 };
+    s.duck = false;
+    prize.hidden = true;
+    if (s.level) s.crown = { x: LUKE_X, y: s.y + LUKE_H, vx: 70, vy: 430, turn: 0 };
     const best = record(), fresh = s.score > best;
     if (fresh) try { localStorage.setItem('luke-rekord', s.score); } catch {}
     end.querySelector('.result').textContent = `Wynik: ${s.score}`;
+    end.querySelector('.earned').textContent = `Zdobyte korony: ${s.level}`;
     end.querySelector('.best').textContent = fresh ? 'Nowy rekord!' : `Twój rekord: ${best}`;
     endTimer = setTimeout(() => { end.hidden = false; again.focus({ preventScroll: true }); }, 750);
   }
@@ -181,6 +211,7 @@ const game = (() => {
     s.vy -= GRAVITY * dt;
     s.y = Math.max(0, s.y + s.vy * dt);
     const c = s.crown;
+    if (!c) return;
     c.vy -= 1100 * dt;
     c.y += c.vy * dt;
     c.x += c.vx * dt;
@@ -198,6 +229,7 @@ const game = (() => {
     for (const c of s.coins) put('crown', c.x, floor - c.y - c.h / 2 + Math.sin(s.time * 5 + c.x / 60) * 3, 0);
     for (const t of s.things) put(t.kind, t.x, floor - t.y - t.h / 2 + (t.y ? Math.sin(s.time * 6) * 3 : 0), 0);
     skater();
+    tally();
   }
 
   function sky() {
@@ -241,7 +273,7 @@ const game = (() => {
   }
 
   function skater() {
-    const over = s.mode === 'over', bob = s.mode === 'run' && s.y === 0 ? Math.sin(s.time * 14) * .8 : 0;
+    const over = s.mode === 'over', down = crouching(), bob = s.mode === 'run' && s.y === 0 ? Math.sin(s.time * 14) * .8 : 0;
     ctx.fillStyle = '#000a';
     ctx.beginPath();
     ctx.ellipse(LUKE_X, floor + 4, Math.max(12, 34 - s.y * .16), 4, 0, 0, 7);
@@ -251,10 +283,10 @@ const game = (() => {
     ctx.rotate(over ? 0 : Math.max(-.2, Math.min(.16, -s.vy / 2600)));
     board(over ? s.board : 0);
     if (over) ctx.rotate(-.16);
-    put('luke', 2, -BOARD - LUKE_H / 2 + 3 + bob, 0);
-    if (!over) put('crown', 3 + bob, -BOARD - LUKE_H + 15 + bob - Math.max(0, -s.vy / 90), .07);
+    put(down ? 'crouch' : 'luke', 2, -BOARD - LUKE_H / 2 + 3 + bob, 0);
+    if (!over && s.level) put('crown', 3 + bob, -BOARD - LUKE_H + 15 + bob + (down ? DIP + 4 : 0) - Math.max(0, -s.vy / 90), .07);
     ctx.restore();
-    if (over) put('crown', s.crown.x, floor - s.crown.y, s.crown.turn);
+    if (s.crown) put('crown', s.crown.x, floor - s.crown.y, s.crown.turn);
   }
 
   function board(x) {
@@ -280,14 +312,36 @@ const game = (() => {
     }
   }
 
+  function tally() {
+    for (let i = 0; i < GOAL; i++) {
+      ctx.globalAlpha = i < s.crowns % GOAL ? 1 : .28;
+      put('crown', 20 / scale + 15 + i * 33, 64 / scale + 14, 0);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function press() {
     if (performance.now() - openedAt < 350 || s.mode === 'over' || !sprites.luke) return;
     if (s.mode === 'ready') { s.mode = 'run'; intro.hidden = true; return; }
     s.wish = .13;
   }
 
-  canvas.addEventListener('pointerdown', press);
+  function squat(on) {
+    if (on && s.mode === 'run' && !s.duck && s.y > 0) s.vy = Math.min(s.vy, -900);
+    s.duck = on && s.mode === 'run';
+  }
+
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { drag = { id: e.pointerId, y: e.clientY, low: false }; press(); });
+  canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 24) { drag.low = true; s.wish = 0; squat(true); } });
+  ['pointerup', 'pointercancel'].forEach(name => canvas.addEventListener(name, e => { if (drag?.id !== e.pointerId) return; if (drag.low) squat(false); drag = null; }));
+  low.addEventListener('pointerdown', e => { low.setPointerCapture(e.pointerId); squat(true); });
+  low.addEventListener('lostpointercapture', () => squat(false));
+  box.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('blur', () => squat(false));
+  box.addEventListener('keyup', e => { if (e.key === 'ArrowDown') squat(false); });
   box.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!e.repeat) squat(true); return; }
     if (e.target.closest('button, a') || ![' ', 'ArrowUp', 'Enter'].includes(e.key)) return;
     e.preventDefault();
     if (!e.repeat) press();
@@ -296,8 +350,8 @@ const game = (() => {
   again.addEventListener('click', () => { reset(); s.mode = 'run'; intro.hidden = true; canvas.focus(); });
   box.querySelector('.leave').addEventListener('click', () => box.close());
   box.addEventListener('close', () => { cancelAnimationFrame(frameId); clearTimeout(endTimer); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.mode = 'ready'; intro.hidden = false; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.duck = false; s.mode = 'ready'; intro.hidden = false; } });
   addEventListener('resize', () => { if (box.open) resize(); });
 
-  return { open, tick, press, reset, state: s };
+  return { open, tick, press, squat, reset, state: s };
 })();
