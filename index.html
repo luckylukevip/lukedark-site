@@ -418,7 +418,7 @@ h2 { font-size: min(9vw, 2.6rem); }
     <h2>Ucieczka po koronę</h2>
     <p class="touch">Dotknij ekranu, żeby skoczyć. Przesuń palcem w dół, żeby skulić się pod UFO.</p>
     <p class="keys">Spacja to skok. Strzałka w dół to unik pod UFO.</p>
-    <p>Zbierz 15 małych koron i zdobądź koronę na głowę!</p>
+    <p>Zbierz 5 małych koron i zdobądź koronę na głowę!</p>
   </div>
   <div class="end" hidden>
     <h2>BACH!</h2>
@@ -614,14 +614,14 @@ function endSwipe(e) {
   const { active, origin, x, speed, lastTime } = swipe;
   swipe = null;
   if (!active) { if (glideTarget !== null && e.type === 'pointerup') glide(glideTarget); else glideTarget = null; return; }
-  const dx = e.clientX - x, flick = e.timeStamp - lastTime < 80 && Math.abs(speed) > .3 && speed * dx > 0;
-  const go = e.type === 'pointerup' && (flick || Math.abs(dx) > innerWidth * .2);
+  const dx = e.clientX - x, flick = e.timeStamp - lastTime < 80 && Math.abs(speed) > .2 && speed * dx > 0;
+  const go = e.type === 'pointerup' && (flick || Math.abs(dx) > innerWidth * .12);
   glide(Math.min(3, Math.max(0, origin - (go ? Math.sign(dx) : 0))));
 }
 
 function glide(target) {
   const id = ++walkId, from = position(), began = performance.now();
-  const time = calm.matches ? 1 : 260 + 240 * Math.abs(target - from);
+  const time = calm.matches ? 1 : 150 + 110 * Math.abs(target - from);
   glideTarget = target;
   requestAnimationFrame(function go(now) {
     if (id !== walkId) return;

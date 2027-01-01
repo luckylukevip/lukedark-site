@@ -1,6 +1,6 @@
 const game = (() => {
-  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3, GOAL = 5, ROW = 3, CROUCH = .9, TALL = 106, LOW = 70, DIP = 32;
-  const GRAVITY = 1950, JUMP = 640, STEP = 1 / 120;
+  const INK = '#07100a', LUKE_X = 76, LUKE_H = 118, UNIT = LUKE_H / 580, BOARD = 11, SHARP = 3, GOAL = 5, ROW = 3, TALL = 106, LOW = 70, DIP = 32;
+  const GRAVITY = 1950, JUMP = 640, CROUCH = 2 * JUMP / GRAVITY, STEP = 1 / 120;
   const SKIES = [['#020704', '#115221'], ['#03060f', '#0d5552'], ['#0a0312', '#4b2172'], ['#0b0702', '#7a5410']];
   const ART = {
     cone: [30, 36, '<path d="M15 3h6l8 26H7z" fill="#ff7a1a"/><path d="m11 16-2 7h18l-2-7z" fill="#fff"/><path d="M3 29h30v5H3z" fill="#ff7a1a"/>', '0 0 36 37'],
@@ -32,7 +32,7 @@ const game = (() => {
   function reset() {
     clearTimeout(endTimer);
     clearTimeout(prizeTimer);
-    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, duck: 0, held: false, small: 0, row: 0, level: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
+    Object.assign(s, { mode: 'ready', y: 0, vy: 0, wish: 0, duck: 0, small: 0, row: 0, level: 0, speed: 0, time: 0, far: 0, crowns: 0, score: 0, gap: 420, lastKind: '', things: [], coins: [], crown: null, board: 0, shake: 0 });
     intro.hidden = false;
     end.hidden = prize.hidden = true;
     scoreText.textContent = '0';
@@ -151,8 +151,8 @@ const game = (() => {
 
   function ride(dt) {
     s.wish -= dt;
-    if (s.y === 0 && s.wish > 0) { s.vy = JUMP; s.wish = s.duck = 0; s.held = false; }
-    if (s.y === 0 && !s.held) s.duck = Math.max(0, s.duck - dt);
+    if (s.y === 0 && s.wish > 0) { s.vy = JUMP; s.wish = s.duck = 0; }
+    if (s.y === 0) s.duck = Math.max(0, s.duck - dt);
     s.vy -= GRAVITY * dt;
     s.y = Math.max(0, s.y + s.vy * dt);
     if (s.y === 0) s.vy = 0;
@@ -202,7 +202,7 @@ const game = (() => {
     s.duck = 0;
     clearTimeout(prizeTimer);
     prize.hidden = true;
-    if (s.level) s.crown = { x: LUKE_X, y: s.y + LUKE_H, vx: 70, vy: 430, turn: 0 };
+    if (s.small) s.crown = { x: LUKE_X, y: s.y + LUKE_H, vx: 70, vy: 430, turn: 0 };
     const best = record(), fresh = s.score > best;
     if (fresh) try { localStorage.setItem('luke-rekord', s.score); } catch {}
     end.querySelector('.result').textContent = `Wynik: ${s.score}`;
@@ -294,7 +294,7 @@ const game = (() => {
     board(over ? s.board : 0);
     if (over) ctx.rotate(-.16);
     put(down ? 'crouch' : 'luke', 2, -BOARD - LUKE_H / 2 + 3 + bob, 0);
-    if (!over && s.level) put('crown', 3 + bob, -BOARD - LUKE_H + 15 + bob + (down ? DIP + 4 : 0) - Math.max(0, -s.vy / 90), .07);
+    if (!over && s.small) put('crown', 3 + bob, -BOARD - LUKE_H + 15 + bob + (down ? DIP + 4 : 0) - Math.max(0, -s.vy / 90), .07);
     ctx.restore();
     if (s.crown) put('crown', s.crown.x, floor - s.crown.y, s.crown.turn);
   }
@@ -332,22 +332,18 @@ const game = (() => {
     s.wish = .13;
   }
 
-  function squat(on) {
-    s.held = on && s.mode === 'run';
-    if (!s.held) return;
+  function squat() {
+    if (s.mode !== 'run') return;
     s.duck = CROUCH;
     if (s.y > 0) s.vy = Math.min(s.vy, -1600);
   }
 
   let drag = null;
   canvas.addEventListener('pointerdown', e => { drag = { id: e.pointerId, y: e.clientY, low: false }; press(); });
-  canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 16) { drag.low = true; s.wish = 0; squat(true); } });
-  ['pointerup', 'pointercancel'].forEach(name => canvas.addEventListener(name, e => { if (drag?.id !== e.pointerId) return; if (drag.low) squat(false); drag = null; }));
+  canvas.addEventListener('pointermove', e => { if (drag?.id === e.pointerId && !drag.low && e.clientY - drag.y > 16) { drag.low = true; s.wish = 0; squat(); } });
   box.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('blur', () => squat(false));
-  box.addEventListener('keyup', e => { if (e.key === 'ArrowDown') squat(false); });
   box.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); if (!e.repeat) squat(true); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (!e.repeat) squat(); return; }
     if (e.target.closest('button, a') || ![' ', 'ArrowUp', 'Enter'].includes(e.key)) return;
     e.preventDefault();
     if (!e.repeat) press();
@@ -356,7 +352,7 @@ const game = (() => {
   again.addEventListener('click', () => { reset(); s.mode = 'run'; intro.hidden = true; canvas.focus(); });
   box.querySelector('.leave').addEventListener('click', () => box.close());
   box.addEventListener('close', () => { cancelAnimationFrame(frameId); clearTimeout(endTimer); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.held = false; s.mode = 'ready'; intro.hidden = false; } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && s.mode === 'run') { s.mode = 'ready'; intro.hidden = false; } });
   addEventListener('resize', () => { if (box.open) resize(); });
 
   return { open, tick, press, squat, reset, state: s };
